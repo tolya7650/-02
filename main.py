@@ -253,8 +253,18 @@ class MainWindow(QMainWindow):
         central_widget.setLayout(layout)
         self.setCentralWidget(central_widget)
         
+        self.setup_role_interface()
         self.switch_page(0)
         self.load_catalog()
+
+    def setup_role_interface(self):
+        # Настройка кнопок внутри страницы заказов
+        if self.role_id == 1:  # Администратор
+            self.role_stack.setCurrentIndex(1)
+        elif self.role_id == 2:  # Менеджер
+            self.role_stack.setCurrentIndex(0)
+        else:  # Гость
+            self.role_stack.setCurrentIndex(0) # По умолчанию менеджер, но кнопки скрыты
 
     def closeEvent(self, event):
         reply = QMessageBox.warning(

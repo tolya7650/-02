@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import QDialog, QLineEdit, QPushButton, QVBoxLayout, QLabel, QMessageBox, QHBoxLayout
+from PySide6.QtWidgets import QDialog, QLineEdit, QPushButton, QVBoxLayout, QLabel, QMessageBox
 import psycopg
 
 def validate_login(raw):
@@ -14,7 +14,7 @@ class LoginWindow(QDialog):
         super().__init__()
         self.setWindowTitle("Авторизация")
         self.main_window = None
-        self.user_data = None # Будет хранить данные пользователя
+        self.user_data = None
         self.setup_ui()
 
     def setup_ui(self):
@@ -25,14 +25,12 @@ class LoginWindow(QDialog):
         self.login_input.setPlaceholderText("Введите логин")
         layout.addWidget(self.login_input)
         
-        # Кнопка Войти
         self.login_button = QPushButton("Войти")
         self.login_button.clicked.connect(self.check_login)
         layout.addWidget(self.login_button)
         
-        # Кнопка Гость (для теста)
         self.guest_button = QPushButton("Продолжить как гость")
-        self.guest_button.clicked.connect(self.accept) # Просто закрывает окно
+        self.guest_button.clicked.connect(self.accept)
         layout.addWidget(self.guest_button)
         
         self.setLayout(layout)
@@ -59,7 +57,7 @@ class LoginWindow(QDialog):
                 
                 self.user_data = {
                     'user_id': user_id,
-                    'role_id': role_id,
+                    'role_id': 2,  # <-- ВРЕМЕННО СТАВИМ 2 (МЕНЕДЖЕР)
                     'full_name': full_name
                 }
                 
