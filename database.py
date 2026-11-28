@@ -78,11 +78,11 @@ def authenticate(login):
     try:
         conn = psycopg.connect("host=localhost port=5432 dbname=formadessert user=postgres password=123")
         cursor = conn.cursor()
-        cursor.execute("SELECT user_id, last_name, first_name, 'Отчество' as patronymic, 'Роль' as role FROM users WHERE login = %s", (login,))
+        cursor.execute("SELECT user_id, role_id, last_name, first_name, 'Отчество' as patronymic FROM users WHERE login = %s", (login,))
         row = cursor.fetchone()
         conn.close()
         if row:
-            return {'user_id': row[0], 'last_name': row[1], 'first_name': row[2], 'patronymic': row[3], 'role': row[4]}
+            return {'user_id': row[0], 'role_id': row[1], 'last_name': row[2], 'first_name': row[3], 'patronymic': row[4]}
         return None
     except Exception as e:
         print(f"Ошибка БД: {e}")

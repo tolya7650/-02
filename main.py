@@ -241,8 +241,6 @@ class MainWindow(QMainWindow):
         else:
             self.name_label = QLabel("Гость")
             header.addWidget(self.name_label)
-            
-            # Если гость — скрываем кнопки корзины и заказов
             self.btn_cart.setVisible(False)
             self.btn_orders.setVisible(False)
         
@@ -334,7 +332,26 @@ class MainWindow(QMainWindow):
 
     def setup_orders_page(self):
         layout = QVBoxLayout(self.orders_page)
-        layout.addWidget(QLabel("Страница: Заказы"))
+        
+        # Вложенный QStackedWidget для ролей
+        self.role_stack = QStackedWidget()
+        
+        # Страница менеджера
+        self.manager_page = QWidget()
+        manager_layout = QVBoxLayout(self.manager_page)
+        manager_layout.addWidget(QLabel("Вы вошли как Менеджер"))
+        manager_layout.addWidget(QLabel("Менеджер может: просматривать каталог, оформлять заказы, просматривать заказы."))
+        
+        # Страница администратора
+        self.admin_page = QWidget()
+        admin_layout = QVBoxLayout(self.admin_page)
+        admin_layout.addWidget(QLabel("Вы вошли как Администратор"))
+        admin_layout.addWidget(QLabel("Администратор может: всё, что менеджер + редактировать заказы."))
+        
+        self.role_stack.addWidget(self.manager_page)  # 0
+        self.role_stack.addWidget(self.admin_page)    # 1
+        
+        layout.addWidget(self.role_stack)
 
     def switch_page(self, index):
         self.stacked_widget.setCurrentIndex(index)
@@ -348,6 +365,15 @@ class MainWindow(QMainWindow):
             
         if index == 0:
             self.refresh_catalog()
+            
+        if index == 2:
+            # Настройка интерфейса заказов в зависимости от роли
+            if self.role_id == 1:  # Администратор
+                self.role_stack.setCurrentIndex(1)
+            elif self.role_id == 2:  # Менеджер
+                self.role_stack.setCurrentIndex(0)
+            else:  # Гость
+                pass
 
     def go_back(self):
         current_index = self.stacked_widget.currentIndex()
@@ -445,14 +471,13 @@ def main() -> int:
     from login_window import LoginWindow
     login_win = LoginWindow()
     
-    # Показываем окно входа. Если пользователь зашел или нажал "Гость"
     if login_win.exec():
         user_data = getattr(login_win, 'user_data', None)
         
         if user_data:
             window = MainWindow(
                 user_id=user_data['user_id'], 
-                role_id=user_data['role_id'], 
+                role_id=user_data.get('role_id'),
                 full_name=user_data['full_name']
             )
         else:
