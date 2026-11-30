@@ -78,11 +78,11 @@ def authenticate(login):
     try:
         conn = psycopg.connect("host=localhost port=5432 dbname=formadessert user=postgres password=123")
         cursor = conn.cursor()
-        cursor.execute("SELECT user_id, role_id, last_name, first_name, 'Отчество' as patronymic FROM users WHERE login = %s", (login,))
+        cursor.execute("SELECT user_id, role_id, last_name, first_name, middle_name FROM users WHERE login = %s", (login,))
         row = cursor.fetchone()
         conn.close()
         if row:
-            return {'user_id': row[0], 'role_id': row[1], 'last_name': row[2], 'first_name': row[3], 'patronymic': row[4]}
+            return {'user_id': row[0], 'role_id': row[1], 'last_name': row[2], 'first_name': row[3], 'middle_name': row[4]}
         return None
     except Exception as e:
         print(f"Ошибка БД: {e}")
@@ -149,6 +149,73 @@ def delete_product(product_id):
         if 'conn' in locals():
             conn.rollback()
         return False, "Товар нельзя удалить: он есть в заказах"
+    except Exception as e:
+        if 'conn' in locals():
+            conn.rollback()
+        return False, str(e)
+
+# --- ДЛЯ ПАРЫ 36 ---
+
+def fetch_all_orders():
+    try:
+        conn = psycopg.connect("host=localhost port=5432 dbname=formadessert user=postgres password=123")
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT o.order_id, o.order_date,
+                   CONCAT_WS(' ', u.last_name, u.first_name, u.middle_name) AS full_name,
+                   COALESCE(SUM(oi.quantity * oi.price), 0) AS total,
+                   o.status
+            FROM orders o
+            LEFT JOIN users u ON o.user_id = u.user_id
+            LEFT JOIN order_items oi ON o.order_id = oi.order_id
+            GROUP BY o.order_id, o.order_date, u.last_name, u.first_name, u.middle_name, o.status
+            ORDER BY o.order_date DESC
+        """)
+        columns = [desc[0] for desc in cursor.description]
+        orders = [dict(zip(columns, row)) for row in cursor.fetchall()]
+        conn.close()
+        return orders
+    except Exception as e:
+        print(f"Ошибка получения заказов: {e}")
+        return []
+
+# --- НОВОЕ: ОБНОВЛЕНИЕ СТАТУСА И УДАЛЕНИЕ ЗАКАЗА ---
+
+def update_order_status(order_id, new_status):
+    try:
+        conn = psycopg.connect("host=localhost port=5432 dbname=formadessert user=postgres password=123")
+        cursor = conn.cursor()
+        cursor.execute("UPDATE orders SET status = %s WHERE order_id = %s", (new_status, order_id))
+        conn.commit()
+        conn.close()
+        return True, "Статус обновлён"
+    except Exception as e:
+        if 'conn' in locals():
+            conn.rollback()
+        return False, str(e)
+
+def delete_order(order_id):
+    try:
+        conn = psycopg.connect("host=localhost port=5432 dbname=formadessert user=postgres password=123")
+        cursor = conn.cursor()
+        
+        # 1. Возвращаем товары на склад (по составу заказа)
+        cursor.execute("SELECT product_id, quantity FROM order_items WHERE order_id = %s", (order_id,))
+        items = cursor.fetchall()
+        for product_id, quantity in items:
+            cursor.execute(
+                "UPDATE stock_items SET quantity = quantity + %s WHERE product_id = %s",
+                (quantity, product_id)
+            )
+            
+        # 2. Удаляем состав заказа
+        cursor.execute("DELETE FROM order_items WHERE order_id = %s", (order_id,))
+        # 3. Удаляем сам заказ
+        cursor.execute("DELETE FROM orders WHERE order_id = %s", (order_id,))
+        
+        conn.commit()
+        conn.close()
+        return True, "Заказ удалён, товары возвращены на склад"
     except Exception as e:
         if 'conn' in locals():
             conn.rollback()

@@ -11,12 +11,12 @@ from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QStackedWidget, QWidget, QVBoxLayout, QPushButton, QHBoxLayout,
     QLabel, QScrollArea, QFrame, QMessageBox, QLineEdit, QComboBox, QDialog, QSpinBox, QFileDialog,
-    QTableWidget, QTableWidgetItem
+    QTableWidget, QTableWidgetItem, QAbstractItemView
 )
 
 from database import (
     PROJECT_DIR, fetch_catalog, fetch_product_by_id, authenticate, fetch_categories, 
-    update_product_image, save_order, delete_product
+    update_product_image, save_order, delete_product, fetch_all_orders
 )
 
 RESOURCES = PROJECT_DIR / "resources"
@@ -253,18 +253,8 @@ class MainWindow(QMainWindow):
         central_widget.setLayout(layout)
         self.setCentralWidget(central_widget)
         
-        self.setup_role_interface()
         self.switch_page(0)
         self.load_catalog()
-
-    def setup_role_interface(self):
-        # Настройка кнопок внутри страницы заказов
-        if self.role_id == 1:  # Администратор
-            self.role_stack.setCurrentIndex(1)
-        elif self.role_id == 2:  # Менеджер
-            self.role_stack.setCurrentIndex(0)
-        else:  # Гость
-            self.role_stack.setCurrentIndex(0) # По умолчанию менеджер, но кнопки скрыты
 
     def closeEvent(self, event):
         reply = QMessageBox.warning(
@@ -343,25 +333,29 @@ class MainWindow(QMainWindow):
     def setup_orders_page(self):
         layout = QVBoxLayout(self.orders_page)
         
-        # Вложенный QStackedWidget для ролей
-        self.role_stack = QStackedWidget()
-        
-        # Страница менеджера
-        self.manager_page = QWidget()
-        manager_layout = QVBoxLayout(self.manager_page)
-        manager_layout.addWidget(QLabel("Вы вошли как Менеджер"))
-        manager_layout.addWidget(QLabel("Менеджер может: просматривать каталог, оформлять заказы, просматривать заказы."))
-        
-        # Страница администратора
-        self.admin_page = QWidget()
-        admin_layout = QVBoxLayout(self.admin_page)
-        admin_layout.addWidget(QLabel("Вы вошли как Администратор"))
-        admin_layout.addWidget(QLabel("Администратор может: всё, что менеджер + редактировать заказы."))
-        
-        self.role_stack.addWidget(self.manager_page)  # 0
-        self.role_stack.addWidget(self.admin_page)    # 1
-        
-        layout.addWidget(self.role_stack)
+        self.orders_table = QTableWidget()
+        self.orders_table.setColumnCount(5)
+        self.orders_table.setHorizontalHeaderLabels(["ID", "Дата", "ФИО клиента", "Сумма", "Статус"])
+        self.orders_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.orders_table.cellClicked.connect(self.on_order_click)
+        layout.addWidget(self.orders_table)
+
+    def load_orders(self):
+        orders = fetch_all_orders()
+        self.orders_table.setRowCount(len(orders))
+        for row, order in enumerate(orders):
+            self.orders_table.setItem(row, 0, QTableWidgetItem(str(order['order_id'])))
+            self.orders_table.setItem(row, 1, QTableWidgetItem(str(order['order_date'])))
+            self.orders_table.setItem(row, 2, QTableWidgetItem(str(order['full_name'] or 'Гость')))
+            self.orders_table.setItem(row, 3, QTableWidgetItem(f"{order['total']} ₽"))
+            self.orders_table.setItem(row, 4, QTableWidgetItem(str(order['status'] or 'Новый')))
+
+    def on_order_click(self, row, column):
+        order_date = self.orders_table.item(row, 1).text()
+        client = self.orders_table.item(row, 2).text()
+        total = self.orders_table.item(row, 3).text()
+        status = self.orders_table.item(row, 4).text()
+        QMessageBox.information(self, "Заказ", f"Дата: {order_date}\nКлиент: {client}\nСумма: {total}\nСтатус: {status}")
 
     def switch_page(self, index):
         self.stacked_widget.setCurrentIndex(index)
@@ -377,13 +371,7 @@ class MainWindow(QMainWindow):
             self.refresh_catalog()
             
         if index == 2:
-            # Настройка интерфейса заказов в зависимости от роли
-            if self.role_id == 1:  # Администратор
-                self.role_stack.setCurrentIndex(1)
-            elif self.role_id == 2:  # Менеджер
-                self.role_stack.setCurrentIndex(0)
-            else:  # Гость
-                pass
+            self.load_orders()
 
     def go_back(self):
         current_index = self.stacked_widget.currentIndex()
