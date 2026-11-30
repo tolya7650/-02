@@ -16,7 +16,8 @@ from PySide6.QtWidgets import (
 
 from database import (
     PROJECT_DIR, fetch_catalog, fetch_product_by_id, authenticate, fetch_categories, 
-    update_product_image, save_order, delete_product, fetch_all_orders
+    update_product_image, save_order, delete_product, fetch_all_orders,
+    fetch_order_details, fetch_order_total
 )
 
 RESOURCES = PROJECT_DIR / "resources"
@@ -333,12 +334,24 @@ class MainWindow(QMainWindow):
     def setup_orders_page(self):
         layout = QVBoxLayout(self.orders_page)
         
+        # Верхняя таблица — список заказов
         self.orders_table = QTableWidget()
         self.orders_table.setColumnCount(5)
         self.orders_table.setHorizontalHeaderLabels(["ID", "Дата", "ФИО клиента", "Сумма", "Статус"])
         self.orders_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.orders_table.cellClicked.connect(self.on_order_click)
         layout.addWidget(self.orders_table)
+        
+        # Нижняя таблица — состав заказа
+        self.details_table = QTableWidget()
+        self.details_table.setColumnCount(4)
+        self.details_table.setHorizontalHeaderLabels(["Наименование", "Количество", "Цена", "Сумма"])
+        layout.addWidget(self.details_table)
+        
+        # Итоговая сумма
+        self.order_total_label = QLabel("Итого: 0 ₽")
+        self.order_total_label.setStyleSheet("font-weight: bold; font-size: 16px;")
+        layout.addWidget(self.order_total_label)
 
     def load_orders(self):
         orders = fetch_all_orders()
@@ -351,11 +364,24 @@ class MainWindow(QMainWindow):
             self.orders_table.setItem(row, 4, QTableWidgetItem(str(order['status'] or 'Новый')))
 
     def on_order_click(self, row, column):
-        order_date = self.orders_table.item(row, 1).text()
-        client = self.orders_table.item(row, 2).text()
-        total = self.orders_table.item(row, 3).text()
-        status = self.orders_table.item(row, 4).text()
-        QMessageBox.information(self, "Заказ", f"Дата: {order_date}\nКлиент: {client}\nСумма: {total}\nСтатус: {status}")
+        order_id = int(self.orders_table.item(row, 0).text())
+        self.load_order_details(order_id)
+
+    def load_order_details(self, order_id):
+        if not order_id:
+            return
+        
+        items = fetch_order_details(order_id)
+        self.details_table.setRowCount(len(items))
+        for row, item in enumerate(items):
+            name, quantity, price, total = item
+            self.details_table.setItem(row, 0, QTableWidgetItem(str(name)))
+            self.details_table.setItem(row, 1, QTableWidgetItem(str(quantity)))
+            self.details_table.setItem(row, 2, QTableWidgetItem(str(price)))
+            self.details_table.setItem(row, 3, QTableWidgetItem(str(total)))
+            
+        total = fetch_order_total(order_id)
+        self.order_total_label.setText(f"Итого: {total} ₽")
 
     def switch_page(self, index):
         self.stacked_widget.setCurrentIndex(index)

@@ -154,8 +154,6 @@ def delete_product(product_id):
             conn.rollback()
         return False, str(e)
 
-# --- ДЛЯ ПАРЫ 36 ---
-
 def fetch_all_orders():
     try:
         conn = psycopg.connect("host=localhost port=5432 dbname=formadessert user=postgres password=123")
@@ -179,8 +177,6 @@ def fetch_all_orders():
         print(f"Ошибка получения заказов: {e}")
         return []
 
-# --- НОВОЕ: ОБНОВЛЕНИЕ СТАТУСА И УДАЛЕНИЕ ЗАКАЗА ---
-
 def update_order_status(order_id, new_status):
     try:
         conn = psycopg.connect("host=localhost port=5432 dbname=formadessert user=postgres password=123")
@@ -199,7 +195,6 @@ def delete_order(order_id):
         conn = psycopg.connect("host=localhost port=5432 dbname=formadessert user=postgres password=123")
         cursor = conn.cursor()
         
-        # 1. Возвращаем товары на склад (по составу заказа)
         cursor.execute("SELECT product_id, quantity FROM order_items WHERE order_id = %s", (order_id,))
         items = cursor.fetchall()
         for product_id, quantity in items:
@@ -208,9 +203,7 @@ def delete_order(order_id):
                 (quantity, product_id)
             )
             
-        # 2. Удаляем состав заказа
         cursor.execute("DELETE FROM order_items WHERE order_id = %s", (order_id,))
-        # 3. Удаляем сам заказ
         cursor.execute("DELETE FROM orders WHERE order_id = %s", (order_id,))
         
         conn.commit()
@@ -220,3 +213,38 @@ def delete_order(order_id):
         if 'conn' in locals():
             conn.rollback()
         return False, str(e)
+
+# --- НОВОЕ ДЛЯ ПАРЫ 37 ---
+def fetch_order_details(order_id):
+    try:
+        conn = psycopg.connect("host=localhost port=5432 dbname=formadessert user=postgres password=123")
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT COALESCE(p.name, 'Товар удален') AS name,
+                   oi.quantity, oi.price, (oi.quantity * oi.price) AS total
+            FROM order_items oi
+            LEFT JOIN products p ON oi.product_id = p.product_id
+            WHERE oi.order_id = %s
+        """, (order_id,))
+        rows = cursor.fetchall()
+        conn.close()
+        return rows
+    except Exception as e:
+        print(f"Ошибка получения состава: {e}")
+        return []
+
+def fetch_order_total(order_id):
+    try:
+        conn = psycopg.connect("host=localhost port=5432 dbname=formadessert user=postgres password=123")
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT COALESCE(SUM(quantity * price), 0) AS total
+            FROM order_items
+            WHERE order_id = %s
+        """, (order_id,))
+        total = cursor.fetchone()[0]
+        conn.close()
+        return total
+    except Exception as e:
+        print(f"Ошибка получения суммы: {e}")
+        return 0
